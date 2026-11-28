@@ -8,11 +8,6 @@ import type { Env } from "../src/types.ts";
 import { registerRouterTestHooks } from "./_hooks.ts";
 import config from "../cloudflare.config.ts";
 
-const resolved =
-  typeof config === "function"
-    ? config({ isPreview: false, mode: undefined })
-    : config;
-
 const hooks = registerRouterTestHooks(
   `export function getAuth() { return { handler: async () => new Response("auth"), clearGithubProfileStaging: () => {} }; }
    export function isTrustedCallbackUrl() { return false; }`
@@ -195,6 +190,7 @@ test("retained live codes remain consumable exactly once; cleaned codes cannot b
 
 test("cleanup failures reject the scheduled event and HTTP routing remains available", async () => {
   const env = Object.assign({} as Env, {
+    BETTER_AUTH_URL: "https://auth.example.test",
     BETTER_AUTH_SECRET: "test-only-secret",
     GITHUB_CLIENT_ID: "test-client",
     GITHUB_CLIENT_SECRET: "test-secret",
@@ -212,12 +208,27 @@ test("cleanup failures reject the scheduled event and HTTP routing remains avail
   );
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "auth");
-  assert.deepEqual(resolved.worker.triggers, [
+});
+
+test("production and preview builds use separate Auth settings", () => {
+  const production = config({ isPreview: false, mode: undefined }).worker;
+  const preview = config({ isPreview: true, mode: undefined }).worker;
+
+  assert.deepEqual(production.triggers, [
     { type: "scheduled", schedule: "*/10 * * * *" }
   ]);
-  const preview =
-    typeof config === "function"
-      ? config({ isPreview: true, mode: undefined })
-      : config;
-  assert.deepEqual(preview.worker.triggers, []);
+  assert.deepEqual(preview.triggers, []);
+  assert.equal(preview.env.AUTH_DB.name, "auth-preview");
+  assert.ok(preview.env.AUTH_DB.id);
+  assert.notEqual(preview.env.AUTH_DB.id, production.env.AUTH_DB.id);
+  assert.equal(preview.env.BETTER_AUTH_URL, undefined);
+  assert.equal(production.env.PREVIEW_DOMAIN, undefined);
+  assert.ok(
+    preview.domains.some(
+      (domain) =>
+        typeof domain === "object" &&
+        domain.previews &&
+        domain.hostname === preview.env.PREVIEW_DOMAIN?.value
+    )
+  );
 });

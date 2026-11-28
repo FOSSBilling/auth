@@ -71,6 +71,18 @@ function contentSecurityPolicy(nonce: string): string {
 }
 
 app.use("*", async (c, next) => {
+  if (!c.env.BETTER_AUTH_URL) {
+    const { host, origin, protocol } = new URL(c.req.url);
+    const [previewName, ...domain] = host.split(".");
+    if (
+      protocol !== "https:" ||
+      domain.join(".") !== c.env.PREVIEW_DOMAIN ||
+      !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(previewName)
+    ) {
+      return c.text("Invalid preview hostname", 400);
+    }
+    c.env = { ...c.env, BETTER_AUTH_URL: origin };
+  }
   c.set("auth", getAuth(c.env));
   const cspNonce = newNonce();
   c.set("cspNonce", cspNonce);
