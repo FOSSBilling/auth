@@ -1,5 +1,15 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
+const productionUrl = "https://auth.fossbilling.net";
+const productionDatabase = {
+  name: "auth",
+  id: "43ce5ec3-5ddd-429b-b9e8-550a80d0edf9"
+};
+const previewDatabase = {
+  name: "auth-preview",
+  id: "f5e7f6aa-93b8-4116-afeb-6d60e3758f2f"
+};
+
 export default defineConfig(({ isPreview }) => ({
   worker: {
     name: "auth",
@@ -36,12 +46,10 @@ export default defineConfig(({ isPreview }) => ({
     ],
     env: {
       NODE_ENV: bindings.text("production"),
-      BETTER_AUTH_URL: bindings.text("https://auth.fossbilling.net"),
       GITHUB_ORGS_MAX_AGE_SECONDS: bindings.text("86400"),
-      AUTH_DB: bindings.d1({
-        name: "auth",
-        id: "43ce5ec3-5ddd-429b-b9e8-550a80d0edf9"
-      })
+      AUTH_DB: bindings.d1(isPreview ? previewDatabase : productionDatabase),
+      // Previews resolve their issuer from their own hostname.
+      BETTER_AUTH_URL: isPreview ? undefined : bindings.text(productionUrl)
     }
   }
 }));

@@ -35,6 +35,7 @@ const old = "https://old-extensions.fossbilling.workers.dev/auth/callback";
 const current =
   "https://current--extensions.fossbilling.workers.dev/auth/callback";
 const env = {
+  BETTER_AUTH_URL: "https://auth.fossbilling.net",
   EXTENSIONS_PREVIEW_CLIENT_ID: "previews",
   AUTH_DB: {
     prepare(sql: string) {

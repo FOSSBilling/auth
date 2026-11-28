@@ -64,16 +64,25 @@ picked up by `@cloudflare/vite-plugin` in `vite.config.ts`). Run
 first — the `cf-deploy` script runs `npm run build` inline because `cf`
 does not run npm `predeploy` hooks.
 
+## Preview Setup
+
+Branches in this repository deploy Cloudflare Worker previews. Fork pull
+requests run CI checks when enabled in GitHub.
+
+`cloudflare.config.ts` binds all previews to the shared `auth-preview` D1
+database. Run `npm run db:migrate:preview` before deploying schema changes.
+Each preview uses its own HTTPS hostname under `auth.fossbilling.foo` as the
+OAuth issuer.
+
+Set the shared preview-only `BETTER_AUTH_SECRET` in Cloudflare **Previews Base**.
+For GitHub sign-in across previews, set `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET` from a dedicated preview OAuth app in the same place.
+Register the exact `/callback/github` URL for each preview that uses sign-in.
+
 ## Production Setup
 
-> **Note:** `cloudflare.config.ts` manages the custom domain via `domains`:
-> `auth.fossbilling.net` serves production traffic, and Preview deployments are
-> served on the `auth.fossbilling.foo` preview hostname (`previewUrls` is off).
-> `workers_dev` is disabled, so the Worker is only reachable on its custom
-> domain.
-
-When fork pull requests are enabled in GitHub, they run CI checks. Cloudflare
-Worker previews are deployed from branches in this repository.
+`cloudflare.config.ts` sets `auth.fossbilling.net` as the production domain
+and issuer.
 
 1. Create a Cloudflare D1 database.
 2. Replace the database `id` in `cloudflare.config.ts` and in the
@@ -108,12 +117,11 @@ requests are denied, including requests with existing sessions. Also revoke thei
 sessions and review/deprovision their owned clients and credentials as appropriate;
 removing this role does not invalidate previously issued OAuth tokens or clients.
 
-Set `BETTER_AUTH_SECRET` separately for every deployed environment, including
-preview environments. The Worker rejects missing, example, short, and low-diversity
-values before constructing Better Auth; `NODE_ENV` is also set to `production` in
-`cloudflare.config.ts`. After deployment, request `/sign-in` in each environment and
-confirm it serves normally. A missing or invalid secret makes the request fail
-instead of allowing Better Auth to use its published fallback key.
+Set a production `BETTER_AUTH_SECRET` distinct from the shared preview value.
+The Worker rejects missing, example, short, and low-diversity values before
+constructing Better Auth. `cloudflare.config.ts` sets `NODE_ENV=production`.
+After deployment, request `/sign-in` in each environment and confirm it serves
+normally.
 
 Collection is limited to four pages (up to
 300 memberships), 256 KiB per response, 8 KiB for the serialized organization

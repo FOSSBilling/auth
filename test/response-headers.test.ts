@@ -10,6 +10,7 @@ const session = {
   user: { id: "user", name: "Test User", email: "test@example.com" }
 };
 const globals = globalThis as typeof globalThis & {
+  responseHeadersTestBaseUrl?: string;
   responseHeadersTestAuth: {
     api: { getSession: () => Promise<typeof session | null> };
     handler: (request: Request) => Promise<Response>;
@@ -34,13 +35,53 @@ globals.responseHeadersTestAuth = {
 
 // Exercise the actual router without D1 or GitHub; only auth is substituted.
 const hooks = registerRouterTestHooks(
-  `export function getAuth() { return globalThis.responseHeadersTestAuth; }
+  `export function getAuth(env) {
+     globalThis.responseHeadersTestBaseUrl = env.BETTER_AUTH_URL;
+     return globalThis.responseHeadersTestAuth;
+   }
    export function isTrustedCallbackUrl() { return false; }`
 );
 const { default: app } = await import("../src/index.ts");
 hooks.deregister();
-const env = {} as Env;
+const env = { BETTER_AUTH_URL: "https://auth.example.com" } as Env;
 const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} };
+
+test("Auth uses the configured issuer or an allowed HTTPS preview origin", async () => {
+  const discovery = "/.well-known/openid-configuration";
+  const headers = { "x-forwarded-host": "other.example" };
+  const preview = new Request(`https://pr-42.auth.fossbilling.foo${discovery}`, {
+    headers
+  });
+  for (const issuer of [
+    "https://auth.fossbilling.net",
+    "http://localhost:8787"
+  ]) {
+    await app.fetch(preview, { ...env, BETTER_AUTH_URL: issuer }, ctx);
+    assert.equal(globals.responseHeadersTestBaseUrl, issuer);
+  }
+
+  const previewEnv = {} as Env;
+  for (const origin of [
+    "https://pr-42.auth.fossbilling.foo",
+    "https://staging.auth.fossbilling.foo"
+  ]) {
+    const request = new Request(`${origin}${discovery}`, { headers });
+    const response = await app.fetch(request, previewEnv, ctx);
+    assert.equal(response.status, 200);
+    assert.equal(globals.responseHeadersTestBaseUrl, origin);
+  }
+  assert.equal(previewEnv.BETTER_AUTH_URL, undefined);
+
+  for (const origin of [
+    "https://auth.fossbilling.net",
+    "https://pr-42.auth.fossbilling.foo.example",
+    "https://pr-42.auth.fossbilling.foo:8443",
+    "http://pr-42.auth.fossbilling.foo"
+  ]) {
+    const response = await app.fetch(new Request(origin), previewEnv, ctx);
+    assert.equal(response.status, 400, origin);
+  }
+});
 
 test("account and OAuth HTML forbid storage, including aliases and HEAD", async () => {
   for (const path of [

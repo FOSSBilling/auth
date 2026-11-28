@@ -45,6 +45,7 @@ let clientScopes: string[] | null = ["openid", "email"];
 let tokenScopes: string[] = ["openid"];
 let storedTokenLookup: unknown;
 const env = {
+  BETTER_AUTH_URL: "https://auth.example.com",
   AUTH_DB: {
     prepare(statement: string) {
       return {
