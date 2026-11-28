@@ -32,12 +32,15 @@ function getBaseUrl(env: Env): string {
 
 function getTrustedOrigins(env: Env): string[] {
   const baseURL = getBaseUrl(env);
+  const { hostname } = new URL(baseURL);
+  const isLoopback =
+    hostname === "localhost" ||
+    hostname === "[::1]" ||
+    /^127(?:\.\d{1,3}){3}$/.test(hostname);
   return [
     baseURL,
     "https://extensions.fossbilling.org",
-    ...(baseURL !== PRODUCTION_URL
-      ? ["http://localhost:4321", "http://localhost:8787"]
-      : [])
+    ...(isLoopback ? ["http://localhost:4321", "http://localhost:8787"] : [])
   ];
 }
 

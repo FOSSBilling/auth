@@ -66,22 +66,32 @@ does not run npm `predeploy` hooks.
 
 ## Preview Setup
 
-Branches in this repository deploy Cloudflare Worker previews. Fork PRs deploy
-after approval through the GitHub `fork-preview` environment. A scheduled job
-removes previews for closed fork PRs.
-
-Pushes to `main` update the stable preview named `staging` at
-`https://staging.auth.fossbilling.foo`.
+Branch pushes and pull requests run CI. Auth has one on-demand preview at
+`https://staging.auth.fossbilling.foo`. To test a change before merge, open
+**Actions → Deploy Auth Staging**, select `main`, and enter the full head SHA of
+the same-repository pull request you want to test. To refresh staging from
+`main`, enter the current `main` SHA. A Steering Committee reviewer approves
+the exact commit after the checks pass. Staging serves one revision at a time.
 
 `cloudflare.config.ts` binds all previews to the shared `auth-preview` D1
 database. Run `npm run db:migrate:preview` before deploying schema changes.
+If you replace the preview database, update its UUID in `cloudflare.config.ts`
+and the `db:migrate:preview` script in `package.json` together.
 Each preview uses its own HTTPS hostname under `auth.fossbilling.foo` as the
 OAuth issuer.
 
+Set `CLOUDFLARE_STAGING_API_TOKEN` in the protected `staging` GitHub environment
+and `CLOUDFLARE_API_TOKEN` in `production`. Use the same Cloudflare deploy token
+value in both. Retire the repository-level deploy secret before enabling GitHub
+sign-in in Previews Base.
+
 Set the shared preview-only `BETTER_AUTH_SECRET` in Cloudflare **Previews Base**.
-For GitHub sign-in across previews, set `GITHUB_CLIENT_ID` and
-`GITHUB_CLIENT_SECRET` from a dedicated preview OAuth app in the same place.
-Register the exact `/callback/github` URL for each preview that uses sign-in.
+For GitHub sign-in on the stable `staging` preview, set `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET` from a dedicated preview OAuth app in Previews Base.
+Register `https://staging.auth.fossbilling.foo/callback/github` as the exact
+callback URL and leave wildcard matching disabled. Cloudflare copies Base
+secrets when it creates a preview. Recreate an existing `staging` preview after
+adding the GitHub credentials to Base so it inherits them.
 
 ## Production Setup
 

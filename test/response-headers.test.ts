@@ -60,7 +60,9 @@ test("Auth uses the configured issuer or an allowed HTTPS preview origin", async
     assert.equal(globals.responseHeadersTestBaseUrl, issuer);
   }
 
-  const previewEnv = {} as Env;
+  assert.equal((await app.fetch(preview, {} as Env, ctx)).status, 400);
+
+  const previewEnv = { PREVIEW_DOMAIN: "auth.fossbilling.foo" } as Env;
   for (const origin of [
     "https://pr-42.auth.fossbilling.foo",
     "https://staging.auth.fossbilling.foo"
@@ -74,6 +76,7 @@ test("Auth uses the configured issuer or an allowed HTTPS preview origin", async
 
   for (const origin of [
     "https://auth.fossbilling.net",
+    "https://nested.pr-42.auth.fossbilling.foo",
     "https://pr-42.auth.fossbilling.foo.example",
     "https://pr-42.auth.fossbilling.foo:8443",
     "http://pr-42.auth.fossbilling.foo"

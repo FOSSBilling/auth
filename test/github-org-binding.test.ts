@@ -245,6 +245,26 @@ test("getAuth caches per isolate and reinstantiates when config or the D1 bindin
   );
 });
 
+test("localhost callbacks require a loopback Auth issuer", () => {
+  const { isTrustedCallbackUrl } = runAuthModule({});
+  const callback = "http://localhost:4321/auth/callback";
+
+  for (const [issuer, trusted] of [
+    ["http://localhost:8787", true],
+    ["http://127.42.0.1:8787", true],
+    ["http://[::1]:8787", true],
+    ["https://auth.fossbilling.net", false],
+    ["https://staging.auth.fossbilling.foo", false],
+    ["https://127.example.test", false]
+  ] as const) {
+    assert.equal(
+      isTrustedCallbackUrl({ BETTER_AUTH_URL: issuer }, callback),
+      trusted,
+      issuer
+    );
+  }
+});
+
 test("migration invalidates unbound evidence without changing identity or login", async () => {
   const f = await fixture();
   try {
