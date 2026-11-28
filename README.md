@@ -71,6 +71,8 @@ requests run CI checks when enabled in GitHub.
 
 `cloudflare.config.ts` binds all previews to the shared `auth-preview` D1
 database. Run `npm run db:migrate:preview` before deploying schema changes.
+If you replace the preview database, update its UUID in `cloudflare.config.ts`
+and the `db:migrate:preview` script in `package.json` together.
 Each preview uses its own HTTPS hostname under `auth.fossbilling.foo` as the
 OAuth issuer.
 

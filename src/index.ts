@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { syncPreviewCallbacks } from "./preview-callbacks";
+import { PREVIEW_DOMAIN } from "./preview-domain";
 import { getAuth, isTrustedCallbackUrl, type Auth } from "./auth";
 import { runWithGithubProfileStaging } from "./github";
 import { getGithubOrgsMaxAgeMs, hasFreshGithubOrgs } from "./github-claims";
@@ -72,11 +73,12 @@ function contentSecurityPolicy(nonce: string): string {
 
 app.use("*", async (c, next) => {
   if (!c.env.BETTER_AUTH_URL) {
-    const { origin } = new URL(c.req.url);
+    const { host, origin, protocol } = new URL(c.req.url);
+    const [previewName, ...domain] = host.split(".");
     if (
-      !/^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.auth\.fossbilling\.foo$/.test(
-        origin
-      )
+      protocol !== "https:" ||
+      domain.join(".") !== PREVIEW_DOMAIN ||
+      !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(previewName)
     ) {
       return c.text("Invalid preview hostname", 400);
     }

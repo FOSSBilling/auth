@@ -1,4 +1,5 @@
 import { bindings, defineConfig, triggers } from "cf/config";
+import { PREVIEW_DOMAIN } from "./src/preview-domain.ts";
 
 const productionUrl = "https://auth.fossbilling.net";
 const productionDatabase = {
@@ -39,7 +40,7 @@ export default defineConfig(({ isPreview }) => ({
     domains: [
       "auth.fossbilling.net",
       {
-        hostname: "auth.fossbilling.foo",
+        hostname: PREVIEW_DOMAIN,
         production: false,
         previews: true
       }
