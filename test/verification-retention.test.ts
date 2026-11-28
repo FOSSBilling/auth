@@ -222,4 +222,13 @@ test("production and preview builds use separate Auth settings", () => {
   assert.ok(preview.env.AUTH_DB.id);
   assert.notEqual(preview.env.AUTH_DB.id, production.env.AUTH_DB.id);
   assert.equal(preview.env.BETTER_AUTH_URL, undefined);
+  assert.equal(production.env.PREVIEW_DOMAIN, undefined);
+  assert.ok(
+    preview.domains.some(
+      (domain) =>
+        typeof domain === "object" &&
+        domain.previews &&
+        domain.hostname === preview.env.PREVIEW_DOMAIN?.value
+    )
+  );
 });

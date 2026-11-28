@@ -1,7 +1,7 @@
 import { bindings, defineConfig, triggers } from "cf/config";
-import { PREVIEW_DOMAIN } from "./src/preview-domain.ts";
 
 const productionUrl = "https://auth.fossbilling.net";
+const previewDomain = "auth.fossbilling.foo";
 const productionDatabase = {
   name: "auth",
   id: "43ce5ec3-5ddd-429b-b9e8-550a80d0edf9"
@@ -40,7 +40,7 @@ export default defineConfig(({ isPreview }) => ({
     domains: [
       "auth.fossbilling.net",
       {
-        hostname: PREVIEW_DOMAIN,
+        hostname: previewDomain,
         production: false,
         previews: true
       }
@@ -50,6 +50,7 @@ export default defineConfig(({ isPreview }) => ({
       GITHUB_ORGS_MAX_AGE_SECONDS: bindings.text("86400"),
       AUTH_DB: bindings.d1(isPreview ? previewDatabase : productionDatabase),
       // Previews resolve their issuer from their own hostname.
+      PREVIEW_DOMAIN: isPreview ? bindings.text(previewDomain) : undefined,
       BETTER_AUTH_URL: isPreview ? undefined : bindings.text(productionUrl)
     }
   }
