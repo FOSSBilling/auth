@@ -195,6 +195,7 @@ test("retained live codes remain consumable exactly once; cleaned codes cannot b
 
 test("cleanup failures reject the scheduled event and HTTP routing remains available", async () => {
   const env = Object.assign({} as Env, {
+    BETTER_AUTH_URL: "https://auth.example.test",
     BETTER_AUTH_SECRET: "test-only-secret",
     GITHUB_CLIENT_ID: "test-client",
     GITHUB_CLIENT_SECRET: "test-secret",

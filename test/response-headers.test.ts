@@ -43,27 +43,34 @@ const hooks = registerRouterTestHooks(
 );
 const { default: app } = await import("../src/index.ts");
 hooks.deregister();
-const env = {} as Env;
+const env = { BETTER_AUTH_URL: "https://auth.example.com" } as Env;
 const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} };
 
-test("previews use their own HTTPS origin for Auth", async () => {
-  const configured = {
-    ...env,
-    BETTER_AUTH_URL: "https://auth.fossbilling.net"
-  };
-  const preview = new Request("https://pr-42.auth.fossbilling.foo/sign-in", {
-    headers: { "x-forwarded-host": "other.example" }
+test("Auth uses the configured issuer or an allowed HTTPS preview origin", async () => {
+  const discovery = "/.well-known/openid-configuration";
+  const headers = { "x-forwarded-host": "other.example" };
+  const preview = new Request(`https://pr-42.auth.fossbilling.foo${discovery}`, {
+    headers
   });
-  await app.fetch(preview, configured, ctx);
-  assert.equal(globals.responseHeadersTestBaseUrl, configured.BETTER_AUTH_URL);
+  for (const issuer of [
+    "https://auth.fossbilling.net",
+    "http://localhost:8787"
+  ]) {
+    await app.fetch(preview, { ...env, BETTER_AUTH_URL: issuer }, ctx);
+    assert.equal(globals.responseHeadersTestBaseUrl, issuer);
+  }
 
-  const previewEnv = { ...configured, AUTH_PREVIEW: "true" };
-  await app.fetch(preview, previewEnv, ctx);
-  assert.equal(
-    globals.responseHeadersTestBaseUrl,
-    "https://pr-42.auth.fossbilling.foo"
-  );
-  assert.equal(previewEnv.BETTER_AUTH_URL, configured.BETTER_AUTH_URL);
+  const previewEnv = {} as Env;
+  for (const origin of [
+    "https://pr-42.auth.fossbilling.foo",
+    "https://staging.auth.fossbilling.foo"
+  ]) {
+    const request = new Request(`${origin}${discovery}`, { headers });
+    const response = await app.fetch(request, previewEnv, ctx);
+    assert.equal(response.status, 200);
+    assert.equal(globals.responseHeadersTestBaseUrl, origin);
+  }
+  assert.equal(previewEnv.BETTER_AUTH_URL, undefined);
 
   for (const origin of [
     "https://auth.fossbilling.net",

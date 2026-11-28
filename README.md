@@ -64,26 +64,30 @@ picked up by `@cloudflare/vite-plugin` in `vite.config.ts`). Run
 first — the `cf-deploy` script runs `npm run build` inline because `cf`
 does not run npm `predeploy` hooks.
 
-## Production Setup
-
-> **Note:** `cloudflare.config.ts` manages the custom domain via `domains`:
-> `auth.fossbilling.net` serves production traffic, and Preview deployments are
-> served on the `auth.fossbilling.foo` preview hostname (`previewUrls` is off).
-> `workers_dev` is disabled, so the Worker is only reachable on its custom
-> domain.
+## Preview Setup
 
 Branches in this repository deploy Cloudflare Worker previews. Fork PRs deploy
 after approval through the GitHub `fork-preview` environment. A scheduled job
 removes previews for closed fork PRs.
 
-Previews Base binds `AUTH_DB` to the `auth-preview` D1 database and sets
-`AUTH_PREVIEW=true`, `NODE_ENV=production`, and a preview-only
-`BETTER_AUTH_SECRET`. Run `npm run db:migrate:preview` before merging schema
-changes. Pushes to `main` update the named Preview at
-`https://staging.auth.fossbilling.foo`. For GitHub sign-in on staging,
-configure `GITHUB_CLIENT_ID` and the preview
-`GITHUB_CLIENT_SECRET` on the staging Preview and register
-`https://staging.auth.fossbilling.foo/callback/github` with GitHub.
+`cloudflare.config.ts` binds all previews to the shared `auth-preview` D1
+database. Run `npm run db:migrate:preview` before deploying schema changes.
+Each preview uses its own HTTPS hostname as the OAuth issuer. Pushes to `main`
+update the preview named `staging` at `https://staging.auth.fossbilling.foo`.
+
+In the Cloudflare dashboard, set `BETTER_AUTH_SECRET` in **Previews Base**.
+Staging and branch previews share this preview-only secret because they share
+the database containing the encrypted GitHub tokens and signing keys.
+For staging GitHub sign-in, set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
+on the named **staging** Preview. Register
+`https://staging.auth.fossbilling.foo/callback/github` with its GitHub OAuth app.
+The Extensions callback-sync workflow uses `EXTENSIONS_PREVIEW_CLIENT_ID`
+in production Auth.
+
+## Production Setup
+
+`cloudflare.config.ts` sets `auth.fossbilling.net` as the production domain
+and issuer. Preview traffic uses hostnames under `auth.fossbilling.foo`.
 
 1. Create a Cloudflare D1 database.
 2. Replace the database `id` in `cloudflare.config.ts` and in the
@@ -118,12 +122,11 @@ requests are denied, including requests with existing sessions. Also revoke thei
 sessions and review/deprovision their owned clients and credentials as appropriate;
 removing this role does not invalidate previously issued OAuth tokens or clients.
 
-Set `BETTER_AUTH_SECRET` separately for every deployed environment, including
-preview environments. The Worker rejects missing, example, short, and low-diversity
-values before constructing Better Auth; `NODE_ENV` is also set to `production` in
-`cloudflare.config.ts`. After deployment, request `/sign-in` in each environment and
-confirm it serves normally. A missing or invalid secret makes the request fail
-instead of allowing Better Auth to use its published fallback key.
+Set a production `BETTER_AUTH_SECRET` distinct from the shared preview value.
+The Worker rejects missing, example, short, and low-diversity values before
+constructing Better Auth. `cloudflare.config.ts` sets `NODE_ENV=production`.
+After deployment, request `/sign-in` in each environment and confirm it serves
+normally.
 
 Collection is limited to four pages (up to
 300 memberships), 256 KiB per response, 8 KiB for the serialized organization

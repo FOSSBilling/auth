@@ -71,7 +71,7 @@ function contentSecurityPolicy(nonce: string): string {
 }
 
 app.use("*", async (c, next) => {
-  if (c.env.AUTH_PREVIEW === "true") {
+  if (!c.env.BETTER_AUTH_URL) {
     const { origin } = new URL(c.req.url);
     if (
       !/^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.auth\.fossbilling\.foo$/.test(

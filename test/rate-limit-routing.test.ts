@@ -24,7 +24,7 @@ const hooks = registerRouterTestHooks(
 );
 const { default: app } = await import("../src/index.ts");
 hooks.deregister();
-const env = {} as Env;
+const env = { BETTER_AUTH_URL: "https://auth.example.test" } as Env;
 const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} };
 
 test("unknown auth paths cannot create a new rate-limit bucket", async () => {
