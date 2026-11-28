@@ -80,10 +80,8 @@ and the `db:migrate:preview` script in `package.json` together.
 Each preview uses its own HTTPS hostname under `auth.fossbilling.foo` as the
 OAuth issuer.
 
-Set `CLOUDFLARE_STAGING_API_TOKEN` in the protected `staging` GitHub environment
-and `CLOUDFLARE_API_TOKEN` in `production`. Use the same Cloudflare deploy token
-value in both. Retire the repository-level deploy secret before enabling GitHub
-sign-in in Previews Base.
+The staging and production workflows use the repository's existing
+`CLOUDFLARE_API_TOKEN` secret.
 
 Set the shared preview-only `BETTER_AUTH_SECRET` in Cloudflare **Previews Base**.
 For GitHub sign-in on the stable `staging` preview, set `GITHUB_CLIENT_ID` and
