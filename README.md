@@ -70,8 +70,11 @@ Branch pushes and pull requests run CI. Auth has one on-demand preview at
 `https://staging.auth.fossbilling.foo`. To test a change before merge, open
 **Actions → Deploy Auth Staging**, select `main`, and enter the full head SHA of
 the same-repository pull request you want to test. To refresh staging from
-`main`, enter the current `main` SHA. A Steering Committee reviewer approves
-the exact commit after the checks pass. Staging serves one revision at a time.
+`main`, enter the current `main` SHA. The commit needs a staging build from
+a successful branch push CI run. These builds are retained for 14 days. If a
+build is missing, update the branch and run push CI again. A Steering Committee
+reviewer approves deployment of the selected build. Staging serves one revision
+at a time.
 
 `cloudflare.config.ts` binds all previews to the shared `auth-preview` D1
 database. Run `npm run db:migrate:preview` before deploying schema changes.

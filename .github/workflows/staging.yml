@@ -13,16 +13,21 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build Staging Preview
+  select:
+    name: Select Staging Build
     if: github.repository == 'FOSSBilling/auth' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       pull-requests: read
+    outputs:
+      run-id: ${{ steps.artifact.outputs.run-id }}
+      artifact-id: ${{ steps.artifact.outputs.artifact-id }}
     steps:
-      - name: Verify Selected Commit
+      - name: Find Preview Artifact for Selected Commit
+        id: artifact
         shell: bash
         env:
           AUTH_COMMIT: ${{ inputs.commit }}
@@ -32,61 +37,50 @@ jobs:
             echo 'Enter the full 40-character commit SHA.' >&2
             exit 1
           fi
-          if [[ "$AUTH_COMMIT" == "$GITHUB_SHA" ]]; then
-            exit 0
+          branch=main
+          if [[ "$AUTH_COMMIT" != "$GITHUB_SHA" ]]; then
+            branch=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$AUTH_COMMIT/pulls" |
+              jq -r --arg repo "$GITHUB_REPOSITORY" --arg commit "$AUTH_COMMIT" '
+                first(.[][] | select(.state == "open" and .base.ref == "main" and
+                  .head.repo.full_name == $repo and .head.sha == $commit) | .head.ref) // ""
+              ')
+            if [[ -z "$branch" ]]; then
+              echo 'Choose the current head of an open same-repository PR to main.' >&2
+              exit 1
+            fi
           fi
-          if ! gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$AUTH_COMMIT/pulls" |
-            jq -e --arg repo "$GITHUB_REPOSITORY" --arg commit "$AUTH_COMMIT" '
-              any(.[][]; .state == "open" and .base.ref == "main" and
-                .head.repo.full_name == $repo and .head.sha == $commit)
-            ' > /dev/null; then
-            echo 'Choose the current head of an open same-repository PR to main.' >&2
+
+          # Candidate code runs in push CI, with the cache scope of its own branch.
+          run_id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci-cd.yml/runs" \
+            -f event=push -f status=success -f branch="$branch" -f head_sha="$AUTH_COMMIT" |
+            jq -r --arg repo "$GITHUB_REPOSITORY" '
+              first(.workflow_runs[] | select(.head_repository.full_name == $repo) | .id) // ""
+            ')
+          if [[ -z "$run_id" ]]; then
+            echo 'Wait for push CI to pass for the selected commit.' >&2
             exit 1
           fi
-
-      - name: Checkout Selected Commit
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ inputs.commit }}
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7.1.0
-        with:
-          node-version: "26"
-          cache: npm
-
-      - name: Validate Selected Commit
-        run: npm ci && npm run format:check && npm run typecheck && npm test
-
-      - name: Build Preview Artifact
-        env:
-          CLOUDFLARE_PREVIEW_BUILD: 'true'
-        run: |
-          npm run build
-          npx cf build --mode production
-          jq -e '.buildContext.isPreview == true and .buildContext.mode == "production"' .cloudflare/output/v1/config.json
-          jq -e '.name == "auth"' .cloudflare/output/v1/workers/default/worker.config.json
-
-      - name: Upload Preview Artifact
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: staging-worker-build
-          overwrite: true
-          path: .cloudflare/output/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 14
+          artifact_id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" \
+            -f name=staging-worker-build |
+            jq -r 'first(.artifacts[] | select(.expired == false) | .id) // ""')
+          if [[ -z "$artifact_id" ]]; then
+            echo 'No staging build found. Update the branch and run push CI again.' >&2
+            exit 1
+          fi
+          printf 'run-id=%s\nartifact-id=%s\n' "$run_id" "$artifact_id" >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Deploy Reviewed Commit to Staging
-    needs: build
+    needs: select
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: auth-staging
     environment:
       name: staging
       url: https://staging.auth.fossbilling.foo
+    permissions:
+      actions: read
+      contents: read
     steps:
       - name: Checkout Deployment Tools from Main
         uses: actions/checkout@v7.0.1
@@ -105,8 +99,15 @@ jobs:
       - name: Download Reviewed Preview Artifact
         uses: actions/download-artifact@v8.0.2
         with:
-          name: staging-worker-build
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.select.outputs.run-id }}
+          artifact-ids: ${{ needs.select.outputs.artifact-id }}
           path: .cloudflare/output/
+
+      - name: Verify Preview Build
+        run: |
+          jq -e '.buildContext.isPreview == true and .buildContext.mode == "production"' .cloudflare/output/v1/config.json
+          jq -e '.name == "auth"' .cloudflare/output/v1/workers/default/worker.config.json
 
       - name: Deploy Staging Preview
         shell: bash
