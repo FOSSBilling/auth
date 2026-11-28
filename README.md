@@ -70,24 +70,23 @@ Branches in this repository deploy Cloudflare Worker previews. Fork PRs deploy
 after approval through the GitHub `fork-preview` environment. A scheduled job
 removes previews for closed fork PRs.
 
+Pushes to `main` update the stable preview named `staging` at
+`https://staging.auth.fossbilling.foo`.
+
 `cloudflare.config.ts` binds all previews to the shared `auth-preview` D1
 database. Run `npm run db:migrate:preview` before deploying schema changes.
-Each preview uses its own HTTPS hostname as the OAuth issuer. Pushes to `main`
-update the preview named `staging` at `https://staging.auth.fossbilling.foo`.
+Each preview uses its own HTTPS hostname under `auth.fossbilling.foo` as the
+OAuth issuer.
 
-In the Cloudflare dashboard, set `BETTER_AUTH_SECRET` in **Previews Base**.
-Staging and branch previews share this preview-only secret because they share
-the database containing the encrypted GitHub tokens and signing keys.
-For staging GitHub sign-in, set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
-on the named **staging** Preview. Register
-`https://staging.auth.fossbilling.foo/callback/github` with its GitHub OAuth app.
-The Extensions callback-sync workflow uses `EXTENSIONS_PREVIEW_CLIENT_ID`
-in production Auth.
+Set the shared preview-only `BETTER_AUTH_SECRET` in Cloudflare **Previews Base**.
+For GitHub sign-in across previews, set `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET` from a dedicated preview OAuth app in the same place.
+Register the exact `/callback/github` URL for each preview that uses sign-in.
 
 ## Production Setup
 
 `cloudflare.config.ts` sets `auth.fossbilling.net` as the production domain
-and issuer. Preview traffic uses hostnames under `auth.fossbilling.foo`.
+and issuer.
 
 1. Create a Cloudflare D1 database.
 2. Replace the database `id` in `cloudflare.config.ts` and in the
