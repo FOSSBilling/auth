@@ -78,8 +78,9 @@ Set the shared preview-only `BETTER_AUTH_SECRET` in Cloudflare **Previews Base**
 For GitHub sign-in on the stable `staging` preview, set `GITHUB_CLIENT_ID` and
 `GITHUB_CLIENT_SECRET` from a dedicated preview OAuth app in Previews Base.
 Register `https://staging.auth.fossbilling.foo/callback/github` as the exact
-callback URL and leave wildcard matching disabled. New previews inherit Base
-secrets when they are created.
+callback URL and leave wildcard matching disabled. Cloudflare copies Base
+secrets when it creates a preview. Recreate an existing `staging` preview after
+adding the GitHub credentials to Base so it inherits them.
 
 ## Production Setup
 
