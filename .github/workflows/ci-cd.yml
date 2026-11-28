@@ -166,13 +166,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
 
-      - name: Apply Staging Migrations and Deploy
+      - name: Deploy Staging Preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          npm run db:migrate:preview
-          npm run cf-preview -- --prebuilt --preview-name staging --mode production
+        run: npm run cf-preview -- --prebuilt --preview-name staging --mode production
 
       - name: Check Staging Auth
         shell: bash

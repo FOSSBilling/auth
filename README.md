@@ -78,9 +78,10 @@ removes previews for closed fork PRs.
 
 Previews Base binds `AUTH_DB` to the `auth-preview` D1 database and sets
 `AUTH_PREVIEW=true`, `NODE_ENV=production`, and a preview-only
-`BETTER_AUTH_SECRET`. Pushes to `main` apply preview database migrations and
-update the named Preview at `https://staging.auth.fossbilling.foo`. For GitHub
-sign-in on staging, configure `GITHUB_CLIENT_ID` and the preview
+`BETTER_AUTH_SECRET`. Run `npm run db:migrate:preview` before merging schema
+changes. Pushes to `main` update the named Preview at
+`https://staging.auth.fossbilling.foo`. For GitHub sign-in on staging,
+configure `GITHUB_CLIENT_ID` and the preview
 `GITHUB_CLIENT_SECRET` on the staging Preview and register
 `https://staging.auth.fossbilling.foo/callback/github` with GitHub.
 
