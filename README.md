@@ -67,7 +67,9 @@ does not run npm `predeploy` hooks.
 ## Preview Setup
 
 Branch pushes and pull requests run CI. Auth has one on-demand preview at
-`https://staging.auth.fossbilling.foo`. To test a change before merge, open
+`https://staging.auth.fossbilling.foo`. Same-repository PRs to `main` get a
+comment with the current head SHA and a link to the staging workflow.
+To test a change before merge, open
 **Actions → Deploy Auth Staging**, select `main`, and enter the full head SHA of
 the same-repository pull request you want to test. To refresh staging from
 `main`, enter the current `main` SHA. The commit needs a staging build from
