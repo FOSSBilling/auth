@@ -1,0 +1,60 @@
+name: Auth Staging Instructions
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: auth-staging-comment-${{ github.event.pull_request.number }}
+
+jobs:
+  comment:
+    name: Update Staging Instructions
+    if: github.repository == 'FOSSBilling/auth' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # This runs from the base branch and only reads PR metadata.
+      - name: Write Staging Instructions
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+            jq -r --arg repo "$GITHUB_REPOSITORY" '
+              select(.state == "open" and .base.ref == "main" and .head.repo.full_name == $repo) |
+              .head.sha
+            ')
+          [[ -n "$head_sha" ]] || exit 0
+
+          workflow_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/staging.yml"
+          body=$(cat <<EOF
+          <!-- auth-staging -->
+          ### Auth staging
+
+          After push CI passes, open [Deploy Auth Staging]($workflow_url). Choose **Run workflow**, select \`main\`, and paste the current PR commit into \`commit\`.
+
+          \`$head_sha\`
+
+          A Steering Committee reviewer approves the deployment to [staging.auth.fossbilling.foo](https://staging.auth.fossbilling.foo).
+          EOF
+          )
+          comments_url="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id=$(gh api --paginate --slurp "$comments_url" |
+            jq -r '
+              [.[][] | select(.user.login == "github-actions[bot]")] |
+              (first(.[] | select((.body // "") | startswith("<!-- auth-staging -->"))) //
+               first(.[] | select((.body // "") | startswith("<!-- cloudflare-preview -->")))) |
+              .id // empty
+            ')
+          if [[ -n "$comment_id" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body" --silent
+          else
+            gh api --method POST "$comments_url" -f body="$body" --silent
+          fi
