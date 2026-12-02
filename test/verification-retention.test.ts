@@ -210,10 +210,24 @@ test("cleanup failures reject the scheduled event and HTTP routing remains avail
   assert.equal(await response.text(), "auth");
 });
 
-test("production and preview builds use separate Auth settings", () => {
+test("local, production and Preview Auth settings use the right bindings", () => {
+  const local = config({ isPreview: false, mode: "development" }).worker;
   const production = config({ isPreview: false, mode: undefined }).worker;
   const preview = config({ isPreview: true, mode: undefined }).worker;
 
+  for (const name of [
+    "BETTER_AUTH_URL",
+    "BETTER_AUTH_SECRET",
+    "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET",
+    "ADMIN_USER_IDS"
+  ] as const) {
+    assert.equal(local.env[name]?.type, "secret", name);
+  }
+  assert.deepEqual(production.env.BETTER_AUTH_URL, {
+    type: "text",
+    value: "https://auth.fossbilling.net"
+  });
   assert.deepEqual(production.triggers, [
     { type: "scheduled", schedule: "*/10 * * * *" }
   ]);
