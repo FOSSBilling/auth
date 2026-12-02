@@ -30,6 +30,13 @@ export const user = sqliteTable("user", {
   githubOrgsVerifiedAt: text("githubOrgsVerifiedAt")
 });
 
+export const oauthAdminGrant = sqliteTable("oauthAdminGrant", {
+  userId: text("userId")
+    .primaryKey()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" })
+});
+
 export const session = sqliteTable(
   "session",
   {

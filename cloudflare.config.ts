@@ -61,8 +61,7 @@ export default defineConfig(({ isPreview, mode }) => ({
         mode === "development" && {
           BETTER_AUTH_SECRET: bindings.secret(),
           GITHUB_CLIENT_ID: bindings.secret(),
-          GITHUB_CLIENT_SECRET: bindings.secret(),
-          ADMIN_USER_IDS: bindings.secret()
+          GITHUB_CLIENT_SECRET: bindings.secret()
         })
     }
   }

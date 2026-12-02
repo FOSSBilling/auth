@@ -2,4 +2,3 @@ BETTER_AUTH_URL="http://localhost:8787"
 BETTER_AUTH_SECRET="replace-with-openssl-rand-base64-32"
 GITHUB_CLIENT_ID="replace-with-github-oauth-client-id"
 GITHUB_CLIENT_SECRET="replace-with-github-oauth-client-secret"
-ADMIN_USER_IDS="" # Comma-separated local user IDs, provisioned explicitly

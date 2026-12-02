@@ -219,8 +219,7 @@ test("local, production and Preview Auth settings use the right bindings", () =>
     "BETTER_AUTH_URL",
     "BETTER_AUTH_SECRET",
     "GITHUB_CLIENT_ID",
-    "GITHUB_CLIENT_SECRET",
-    "ADMIN_USER_IDS"
+    "GITHUB_CLIENT_SECRET"
   ] as const) {
     assert.equal(local.env[name]?.type, "secret", name);
   }

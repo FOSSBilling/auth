@@ -325,8 +325,7 @@ export function getAuth(env: Env): Auth {
     env.BETTER_AUTH_SECRETS,
     env.GITHUB_CLIENT_ID,
     env.GITHUB_CLIENT_SECRET,
-    env.GITHUB_ORGS_MAX_AGE_SECONDS,
-    env.ADMIN_USER_IDS
+    env.GITHUB_ORGS_MAX_AGE_SECONDS
   ]);
   if (!cachedAuth || cachedAuth.key !== key || cachedAuth.db !== env.AUTH_DB) {
     cachedAuth = { key, auth: createAuth(env), db: env.AUTH_DB };
