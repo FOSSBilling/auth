@@ -59,7 +59,6 @@ export default defineConfig(({ isPreview, mode }) => ({
           BETTER_AUTH_SECRET: bindings.secret(),
           GITHUB_CLIENT_ID: bindings.secret(),
           GITHUB_CLIENT_SECRET: bindings.secret(),
-          GITHUB_ORGS_MAX_AGE_SECONDS: bindings.secret(),
           ADMIN_USER_IDS: bindings.secret(),
           EXTENSIONS_PREVIEW_CLIENT_ID: bindings.secret()
         })
