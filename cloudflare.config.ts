@@ -51,11 +51,14 @@ export default defineConfig(({ isPreview, mode }) => ({
       AUTH_DB: bindings.d1(isPreview ? previewDatabase : productionDatabase),
       // Previews resolve their issuer from their own hostname.
       PREVIEW_DOMAIN: isPreview ? bindings.text(previewDomain) : undefined,
-      BETTER_AUTH_URL: isPreview ? undefined : bindings.text(productionUrl),
       // The Vite plugin loads .dev.vars values for declared secret bindings.
+      BETTER_AUTH_URL: isPreview
+        ? undefined
+        : mode === "development"
+          ? bindings.secret()
+          : bindings.text(productionUrl),
       ...(!isPreview &&
         mode === "development" && {
-          BETTER_AUTH_URL: bindings.secret(),
           BETTER_AUTH_SECRET: bindings.secret(),
           GITHUB_CLIENT_ID: bindings.secret(),
           GITHUB_CLIENT_SECRET: bindings.secret(),
