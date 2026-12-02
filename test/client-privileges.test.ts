@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { test, type TestContext } from "node:test";
 import { betterAuth } from "better-auth/minimal";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { jwt } from "better-auth/plugins";
@@ -19,19 +20,56 @@ const user = {
   email: "admin@example.test",
   emailVerified: true
 };
-const env = { ADMIN_USER_IDS: " other-id, provisioned-id " };
 const session = {
   userId: user.id,
   createdAt: new Date(now),
   expiresAt: new Date(now + 86400000)
 };
 
-test("immutable role survives profile changes without transferring with email", () => {
-  assert.equal(canManageOAuthClients(env, user, session, now), true);
-  assert.equal(canManageOAuthClients(env, changedProfile, session, now), true);
+function grants(t: TestContext) {
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  sqlite.exec('CREATE TABLE "user" (id TEXT PRIMARY KEY)');
+  sqlite.exec(
+    readFileSync(
+      new URL("../migrations/0018_oauth_admin_grants.sql", import.meta.url),
+      "utf8"
+    )
+  );
+  const AUTH_DB = {
+    prepare(query: string) {
+      return {
+        bind(userId: string) {
+          return {
+            async first() {
+              return sqlite.prepare(query).get(userId) ?? null;
+            }
+          };
+        }
+      };
+    }
+  } as unknown as D1Database;
+  return {
+    env: { AUTH_DB },
+    grant(userId: string) {
+      sqlite.prepare('INSERT INTO "user" (id) VALUES (?)').run(userId);
+      sqlite.prepare("INSERT INTO oauthAdminGrant (userId) VALUES (?)").run(userId);
+    },
+    revoke(userId: string) {
+      sqlite.prepare("DELETE FROM oauthAdminGrant WHERE userId = ?").run(userId);
+    }
+  };
+}
+
+test("immutable role survives profile changes without transferring with email", async (t) => {
+  const { env, grant } = grants(t);
+  assert.equal(await canManageOAuthClients(env, user, session, now), false);
+  grant(user.id);
+  assert.equal(await canManageOAuthClients(env, user, session, now), true);
+  assert.equal(await canManageOAuthClients(env, changedProfile, session, now), true);
   const newHolder = { ...user, id: "reassigned-address-holder" };
   assert.equal(
-    canManageOAuthClients(
+    await canManageOAuthClients(
       env,
       newHolder,
       { ...session, userId: newHolder.id },
@@ -39,31 +77,25 @@ test("immutable role survives profile changes without transferring with email", 
     ),
     false
   );
+  const differentCase = user.id.toUpperCase();
   assert.equal(
-    canManageOAuthClients(
-      { ADMIN_USER_IDS: "PROVISIONED-ID" },
-      user,
-      session,
+    await canManageOAuthClients(
+      env,
+      { ...user, id: differentCase },
+      { ...session, userId: differentCase },
       now
     ),
     false
   );
-  assert.equal(canManageOAuthClients({}, user, session, now), false);
-  assert.equal(
-    canManageOAuthClients({ ADMIN_USER_IDS: " , " }, user, session, now),
-    false
-  );
-  assert.equal(
-    canManageOAuthClients({ ADMIN_USER_IDS: "other-id" }, user, session, now),
-    false
-  );
 });
 
-test("privilege age is absolute and fails closed for invalid session state", () => {
-  assert.equal(canManageOAuthClients(env, user, session, now + 899999), true);
-  assert.equal(canManageOAuthClients(env, user, session, now + 900000), false);
+test("privilege age is absolute and fails closed for invalid session state", async (t) => {
+  const { env, grant } = grants(t);
+  grant(user.id);
+  assert.equal(await canManageOAuthClients(env, user, session, now + 899999), true);
+  assert.equal(await canManageOAuthClients(env, user, session, now + 900000), false);
   assert.equal(
-    canManageOAuthClients(
+    await canManageOAuthClients(
       env,
       user,
       { ...session, expiresAt: new Date(now + 604800000) },
@@ -71,21 +103,21 @@ test("privilege age is absolute and fails closed for invalid session state", () 
     ),
     false
   );
-  assert.equal(canManageOAuthClients(env, undefined, session, now), false);
-  assert.equal(canManageOAuthClients(env, user, undefined, now), false);
+  assert.equal(await canManageOAuthClients(env, undefined, session, now), false);
+  assert.equal(await canManageOAuthClients(env, user, undefined, now), false);
   assert.equal(
-    canManageOAuthClients(env, user, { ...session, userId: "other-id" }, now),
+    await canManageOAuthClients(env, user, { ...session, userId: "other-id" }, now),
     false
   );
   for (const createdAt of [new Date(NaN), new Date(now + 1)]) {
     assert.equal(
-      canManageOAuthClients(env, user, { ...session, createdAt }, now),
+      await canManageOAuthClients(env, user, { ...session, createdAt }, now),
       false
     );
   }
   for (const expiresAt of [new Date(NaN), new Date(now)]) {
     assert.equal(
-      canManageOAuthClients(env, user, { ...session, expiresAt }, now),
+      await canManageOAuthClients(env, user, { ...session, expiresAt }, now),
       false
     );
   }
@@ -99,7 +131,7 @@ assert.match(
   /clientPrivileges: \(\{ user, session \}\) =>\s*canManageOAuthClients\(env, user, session\)/
 );
 
-async function fixture() {
+async function fixture(t: TestContext) {
   const secret = "test-only-secret-at-least-thirty-two-characters";
   const db: Record<string, Record<string, unknown>[]> = {
     user: [],
@@ -112,7 +144,7 @@ async function fixture() {
     oauthAccessToken: [],
     oauthRefreshToken: []
   };
-  const policy = { ADMIN_USER_IDS: "" };
+  const { env, grant, revoke } = grants(t);
   const auth = betterAuth({
     baseURL: "https://auth.example.test",
     secret,
@@ -126,7 +158,7 @@ async function fixture() {
         allowDynamicClientRegistration: false,
         allowUnauthenticatedClientRegistration: false,
         clientPrivileges: ({ user, session }) =>
-          canManageOAuthClients(policy, user, session)
+          canManageOAuthClients(env, user, session)
       })
     ]
   });
@@ -148,11 +180,11 @@ async function fixture() {
       signedIn.token + "." + (await makeSignature(signedIn.token, secret))
     );
   const headers = new Headers({ cookie });
-  return { auth, db, policy, owner, signedIn, headers };
+  return { auth, db, grant, revoke, owner, signedIn, headers };
 }
 
-test("real managed-client endpoints deny stale/email-only users and honor role removal", async () => {
-  const { auth, db, policy, owner, signedIn, headers } = await fixture();
+test("managed-client endpoints honor D1 grants and revocation within the same session", async (t) => {
+  const { auth, db, grant, revoke, owner, signedIn, headers } = await fixture(t);
   const create = () =>
     auth.api.createOAuthClient({
       headers,
@@ -163,7 +195,7 @@ test("real managed-client endpoints deny stale/email-only users and honor role r
     });
   await assert.rejects(create, { status: "UNAUTHORIZED" });
   assert.equal(db.oauthClient.length, 0);
-  policy.ADMIN_USER_IDS = owner.id;
+  grant(owner.id);
   const client = await create();
   assert.ok(client.client_id);
   assert.equal(db.oauthClient.length, 1);
@@ -182,7 +214,7 @@ test("real managed-client endpoints deny stale/email-only users and honor role r
     "stale privilege does not disable ordinary account use"
   );
   row.createdAt = new Date();
-  policy.ADMIN_USER_IDS = "";
+  revoke(owner.id);
   await assert.rejects(create, { status: "UNAUTHORIZED" });
   await assert.rejects(
     () =>

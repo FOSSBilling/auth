@@ -98,26 +98,9 @@ openssl rand -base64 32
 npx cf workers secrets update BETTER_AUTH_SECRET
 npx cf workers secrets update GITHUB_CLIENT_ID
 npx cf workers secrets update GITHUB_CLIENT_SECRET
-npx cf workers secrets update ADMIN_USER_IDS
 # Directory preview callbacks (see "Directory Preview callbacks" below)
 npx cf workers secrets update EXTENSIONS_PREVIEW_CLIENT_ID
 ```
-
-`ADMIN_USER_IDS` is a comma-separated, case-sensitive list of immutable local user IDs
-allowed to manage OAuth clients (create/read/update/delete/list/rotate and configure
-client-credentials scopes). Provision each ID deliberately after confirming the
-intended person's GitHub identity; the local user ID is shown on `/account`.
-Email addresses and email verification do not grant this role. An absent or empty
-`ADMIN_USER_IDS` denies all client administration.
-
-Client administration also requires a session created less than 15 minutes ago.
-Sliding session renewal does not extend this window. Sign out and sign in again
-with GitHub to regain the window; ordinary account and OAuth usage is unaffected.
-To offboard an administrator, remove their local user ID from `ADMIN_USER_IDS` and
-activate the updated Worker configuration. All subsequent client-management
-requests are denied, including requests with existing sessions. Also revoke their
-sessions and review/deprovision their owned clients and credentials as appropriate;
-removing this role does not invalidate previously issued OAuth tokens or clients.
 
 Set a production `BETTER_AUTH_SECRET` distinct from the shared preview value.
 The Worker rejects missing, example, short, and low-diversity values before
@@ -163,7 +146,7 @@ registered before the `github` scope existed need it backfilled onto their store
 npm run db:migrate:remote
 ```
 
-5. Deploy:
+5. Provision any [OAuth admin grants](#oauth-administration) and deploy:
 
 ```bash
 npm run cf-deploy
@@ -253,13 +236,45 @@ POST /oauth2/introspect
 POST /oauth2/revoke
 ```
 
-Dynamic client registration is intentionally disabled. First-party OAuth clients should be created deliberately through an internal/admin process rather than self-service public registration — enforced by `ADMIN_USER_IDS` (see [Production Setup](#production-setup)), since otherwise any GitHub-authenticated user could call the authenticated client-management endpoints.
+## OAuth administration
+
+Only users with a row in `oauthAdminGrant` can manage OAuth clients and resources.
+The grant uses the immutable, case-sensitive Auth user ID shown on `/account`.
+Confirm the intended person's GitHub identity before granting access.
+An admin must also have a session created less than 15 minutes ago. Sign out and
+sign in again to regain that window.
+
+Apply migrations first, then run the grant and revoke statements against the
+corresponding local, Preview, or production Auth database.
+
+To grant access:
+
+```sql
+INSERT INTO oauthAdminGrant (userId) VALUES ('<auth-user-id>')
+ON CONFLICT (userId) DO NOTHING;
+```
+
+To revoke access:
+
+```sql
+DELETE FROM oauthAdminGrant WHERE userId = '<auth-user-id>';
+```
+
+The next administration request checks the database, including requests from
+existing sessions. When offboarding an admin, also review their sessions, OAuth
+clients, and credentials for separate revocation.
+
+When upgrading from `ADMIN_USER_IDS`, apply the migration and copy each
+environment's existing admin IDs into its grant table before deploying the new
+Worker. Verify the rows with `SELECT userId FROM oauthAdminGrant`. Keep the old
+binding until you have verified administration on the new version and retired
+the previous version as a rollback option.
 
 ## Machine-to-machine publishing (extensions API)
 
 The `FOSSBilling/modules` CI publisher fetches tokens with `client_credentials` and pushes to the extensions API worker (`https://api.fossbilling.net`).
 
-Setup: an admin in `ADMIN_USER_IDS` (session under 15 minutes old) creates a confidential client with `POST /oauth2/create-client`, passing `grant_types: ["client_credentials"]` and `token_endpoint_auth_method: "client_secret_basic"`. The response carries `client_id` and `client_secret` (`fba_cs_` prefix); save both. The session endpoints do not accept M2M scopes or resource links, so finish in D1:
+An [OAuth admin](#oauth-administration) with a session under 15 minutes old creates a confidential client with `POST /oauth2/create-client`, passing `grant_types: ["client_credentials"]` and `token_endpoint_auth_method: "client_secret_basic"`. Save the returned `client_id` and `client_secret` (`fba_cs_` prefix), then configure scopes and resource links in D1:
 
 ```sql
 UPDATE oauthClient
