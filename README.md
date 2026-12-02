@@ -264,12 +264,6 @@ The next administration request checks the database, including requests from
 existing sessions. When offboarding an admin, also review their sessions, OAuth
 clients, and credentials for separate revocation.
 
-When upgrading from `ADMIN_USER_IDS`, apply the migration and copy each
-environment's existing admin IDs into its grant table before deploying the new
-Worker. Verify the rows with `SELECT userId FROM oauthAdminGrant`. Keep the old
-binding until you have verified administration on the new version and retired
-the previous version as a rollback option.
-
 ## Machine-to-machine publishing (extensions API)
 
 The `FOSSBilling/modules` CI publisher fetches tokens with `client_credentials` and pushes to the extensions API worker (`https://api.fossbilling.net`).
