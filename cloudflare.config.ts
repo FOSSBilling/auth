@@ -2,14 +2,8 @@ import { bindings, defineConfig, triggers } from "cf/config";
 
 const productionUrl = "https://auth.fossbilling.net";
 const previewDomain = "auth.fossbilling.foo";
-const productionDatabase = {
-  name: "auth",
-  id: "43ce5ec3-5ddd-429b-b9e8-550a80d0edf9"
-};
-const previewDatabase = {
-  name: "auth-preview",
-  id: "f5e7f6aa-93b8-4116-afeb-6d60e3758f2f"
-};
+const productionDatabaseId = "43ce5ec3-5ddd-429b-b9e8-550a80d0edf9";
+const previewDatabaseId = "f5e7f6aa-93b8-4116-afeb-6d60e3758f2f";
 
 export default defineConfig(({ isPreview, mode }) => ({
   worker: {
@@ -48,7 +42,9 @@ export default defineConfig(({ isPreview, mode }) => ({
     env: {
       NODE_ENV: bindings.text("production"),
       GITHUB_ORGS_MAX_AGE_SECONDS: bindings.text("86400"),
-      AUTH_DB: bindings.d1(isPreview ? previewDatabase : productionDatabase),
+      AUTH_DB: bindings.d1({
+        id: isPreview ? previewDatabaseId : productionDatabaseId
+      }),
       // Previews resolve their issuer from their own hostname.
       PREVIEW_DOMAIN: isPreview ? bindings.text(previewDomain) : undefined,
       // The Vite plugin loads .dev.vars values for declared secret bindings.

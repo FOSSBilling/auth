@@ -231,9 +231,14 @@ test("local, production and Preview Auth settings use the right bindings", () =>
     { type: "scheduled", schedule: "*/10 * * * *" }
   ]);
   assert.deepEqual(preview.triggers, []);
-  assert.equal(preview.env.AUTH_DB.name, "auth-preview");
-  assert.ok(preview.env.AUTH_DB.id);
-  assert.notEqual(preview.env.AUTH_DB.id, production.env.AUTH_DB.id);
+  assert.deepEqual(production.env.AUTH_DB, {
+    type: "d1",
+    id: "43ce5ec3-5ddd-429b-b9e8-550a80d0edf9"
+  });
+  assert.deepEqual(preview.env.AUTH_DB, {
+    type: "d1",
+    id: "f5e7f6aa-93b8-4116-afeb-6d60e3758f2f"
+  });
   assert.equal(preview.env.BETTER_AUTH_URL, undefined);
   assert.equal(production.env.PREVIEW_DOMAIN, undefined);
   assert.ok(
