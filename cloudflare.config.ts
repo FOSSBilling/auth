@@ -11,7 +11,7 @@ const previewDatabase = {
   id: "f5e7f6aa-93b8-4116-afeb-6d60e3758f2f"
 };
 
-export default defineConfig(({ isPreview }) => ({
+export default defineConfig(({ isPreview, mode }) => ({
   worker: {
     name: "auth",
     compatibilityDate: "2026-11-24",
@@ -19,7 +19,7 @@ export default defineConfig(({ isPreview }) => ({
     workersDev: false,
     previewUrls: false,
     observability: {
-      ...(isPreview && { enabled: true }),
+      enabled: true,
       redactQueryString: true,
       logs: {
         enabled: true,
@@ -51,7 +51,19 @@ export default defineConfig(({ isPreview }) => ({
       AUTH_DB: bindings.d1(isPreview ? previewDatabase : productionDatabase),
       // Previews resolve their issuer from their own hostname.
       PREVIEW_DOMAIN: isPreview ? bindings.text(previewDomain) : undefined,
-      BETTER_AUTH_URL: isPreview ? undefined : bindings.text(productionUrl)
+      // The Vite plugin loads .dev.vars values for declared secret bindings.
+      BETTER_AUTH_URL: isPreview
+        ? undefined
+        : mode === "development"
+          ? bindings.secret()
+          : bindings.text(productionUrl),
+      ...(!isPreview &&
+        mode === "development" && {
+          BETTER_AUTH_SECRET: bindings.secret(),
+          GITHUB_CLIENT_ID: bindings.secret(),
+          GITHUB_CLIENT_SECRET: bindings.secret(),
+          ADMIN_USER_IDS: bindings.secret()
+        })
     }
   }
 }));
