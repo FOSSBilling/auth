@@ -47,18 +47,19 @@ npm run db:generate -- --name my_change
 npm run db:check
 ```
 
-Build the stylesheet and start the Worker on the issuer port:
+Generate the Tailwind stylesheet and start the Worker:
 
 ```bash
 npm run build
-npm run dev -- --port 8787 --strictPort
+npm run dev
 ```
 
-If you use a different port, update `--port`, `BETTER_AUTH_URL` in `.dev.vars`,
-and the GitHub OAuth app's callback URL together.
+Open `http://localhost:8787`. If port 8787 is in use, choose another port with
+`npm run dev -- --port <port>` and update `BETTER_AUTH_URL` in `.dev.vars` and
+the GitHub OAuth app's callback URL to match.
 
-Run `npm run build` again after editing `src/styles.css`. Use
-`npm run cf-deploy` to rebuild the stylesheet before deploying.
+Vite serves the generated `public/styles.css`. Run `npm run build` again after
+editing `src/styles.css`. Use `npm run cf-deploy` to rebuild it before deploying.
 
 ## Preview Setup
 
