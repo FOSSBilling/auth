@@ -136,7 +136,7 @@ option does not encrypt the `idToken` column.
 
 5. After the new key is signing and all legacy encrypted credentials and short-lived replay data have expired or been cleared, remove the old `BETTER_AUTH_SECRET` binding and its old version from `BETTER_AUTH_SECRETS`. Keep the current version in `BETTER_AUTH_SECRETS`. Confirm issuance and JWKS again. Users should sign in again because old secret-protected cookies no longer verify. Fresh sign-in or re-link writes GitHub tokens under the new secret.
 
-Keep old public keys in D1 through the token-validity and JWKS cache window remove expired rows only after that window. Never remove an old secret while live signing keys or other encrypted rows still require it.
+Keep old public keys in D1 through the token-validity and JWKS cache window. Remove expired rows only after that window. Never remove an old secret while live signing keys or other encrypted rows still require it.
 
 ## OAuth Provider Shape
 
