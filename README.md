@@ -22,7 +22,8 @@ openssl rand -base64 32
 Replace the `BETTER_AUTH_SECRET` placeholder in `.dev.vars` with the generated
 value before starting the Worker. The placeholder is deliberately rejected.
 
-Create a GitHub OAuth app with the callback URL:
+The example sets `BETTER_AUTH_URL`, the local issuer, to `http://localhost:8787`.
+Create a GitHub OAuth app with the matching callback URL:
 
 ```text
 http://localhost:8787/callback/github
@@ -46,23 +47,18 @@ npm run db:generate -- --name my_change
 npm run db:check
 ```
 
-Start the Worker:
+Build the stylesheet and start the Worker on the issuer port:
 
 ```bash
-npm run dev
+npm run build
+npm run dev -- --port 8787 --strictPort
 ```
 
-`npm run dev` rebuilds the BasecoatUI stylesheet first (`predev` →
-`build`). The pages in `src/views.ts` link the compiled CSS at
-`/styles.css`, which is built from `src/styles.css`
-(`@import "tailwindcss"; @import "basecoat-css";`) into `public/styles.css`
-and served as a Worker Static Asset from `public/` (Vite's `publicDir`,
-picked up by `@cloudflare/vite-plugin` in `vite.config.ts`). Run
-`npm run build` manually after editing
-`src/styles.css` if the dev server isn't running. Always deploy with
-`npm run cf-deploy` (not bare `cf deploy`) so the stylesheet is rebuilt
-first — the `cf-deploy` script runs `npm run build` inline because `cf`
-does not run npm `predeploy` hooks.
+If you use a different port, update `--port`, `BETTER_AUTH_URL` in `.dev.vars`,
+and the GitHub OAuth app's callback URL together.
+
+Run `npm run build` again after editing `src/styles.css`. Use
+`npm run cf-deploy` to rebuild the stylesheet before deploying.
 
 ## Preview Setup
 
