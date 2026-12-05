@@ -2,8 +2,11 @@ import type { Context } from "hono";
 import type { Env } from "./types";
 import { authorizePreviewCallbacks } from "./github-actions-oidc";
 
-const callback =
-  /^https:\/\/[a-z0-9][a-z0-9-]*-extensions\.fossbilling\.workers\.dev\/auth\/callback$/;
+// Keep this Preview host allowlist aligned with FOSSBilling/extensions.
+const previewCallback =
+  /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.extensions\.fossbilling\.foo|[a-z0-9][a-z0-9-]*-extensions\.fossbilling\.workers\.dev)\/auth\/callback$/;
+// Allow 100 Previews to register both stable URLs.
+const maxPreviewCallbacks = 200;
 
 // Only the auth administrator selects which client this workflow can update.
 export async function syncPreviewCallbacks(c: Context<{ Bindings: Env }>) {
@@ -29,8 +32,8 @@ export async function syncPreviewCallbacks(c: Context<{ Bindings: Env }>) {
   }
   if (
     !Array.isArray(body) ||
-    body.length > 100 ||
-    body.some((uri) => typeof uri !== "string" || !callback.test(uri))
+    body.length > maxPreviewCallbacks ||
+    body.some((uri) => typeof uri !== "string" || !previewCallback.test(uri))
   ) {
     return c.json({ error: "Invalid callbacks" }, 400);
   }

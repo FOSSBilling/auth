@@ -34,6 +34,7 @@ const staging =
 const old = "https://old-extensions.fossbilling.workers.dev/auth/callback";
 const current =
   "https://current--extensions.fossbilling.workers.dev/auth/callback";
+const custom = "https://current.extensions.fossbilling.foo/auth/callback";
 const env = {
   BETTER_AUTH_URL: "https://auth.fossbilling.net",
   EXTENSIONS_PREVIEW_CLIENT_ID: "previews",
@@ -102,10 +103,13 @@ function callbacks(clientId = "previews"): string[] {
 }
 
 test("trusted workflow replaces Preview callbacks without changing other clients", async () => {
-  const response = await request([current, current, staging], await token());
+  const response = await request(
+    [current, current, staging, custom],
+    await token()
+  );
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.deepEqual(callbacks().sort(), [current, staging].sort());
+  assert.deepEqual(callbacks().sort(), [current, staging, custom].sort());
   assert.deepEqual(callbacks("development"), [
     "http://localhost:4321/auth/callback"
   ]);
@@ -138,11 +142,32 @@ test("valid tokens cannot register callbacks outside the Preview namespace", asy
     "https://evil.example/auth/callback",
     "https://test-extensions.fossbilling.workers.dev.evil.example/auth/callback",
     current + "?redirect=evil",
-    "http://test-extensions.fossbilling.workers.dev/auth/callback"
+    "http://test-extensions.fossbilling.workers.dev/auth/callback",
+    "http://current.extensions.fossbilling.foo/auth/callback",
+    "https://current.api.fossbilling.foo/auth/callback",
+    "https://extensions.fossbilling.foo/auth/callback",
+    "https://nested.current.extensions.fossbilling.foo/auth/callback",
+    "https://current.extensions.fossbilling.foo.evil.example/auth/callback",
+    custom + "#section"
   ]) {
     assert.equal((await request([uri], await token())).status, 400);
     assert.deepEqual(callbacks(), [old]);
   }
+});
+test("100 Previews can register both stable URLs", async () => {
+  const entries = Array.from({ length: 100 }, (_, index) => {
+    const slug = "preview-" + index;
+    return [
+      "https://" + slug + ".extensions.fossbilling.foo/auth/callback",
+      "https://" + slug + "-extensions.fossbilling.workers.dev/auth/callback"
+    ];
+  }).flat();
+  const bearer = await token();
+
+  assert.equal((await request(entries, bearer)).status, 204);
+  assert.deepEqual(callbacks(), entries);
+  assert.equal((await request([...entries, custom], bearer)).status, 400);
+  assert.deepEqual(callbacks(), entries);
 });
 test("a missing target client fails closed", async () => {
   assert.equal(
