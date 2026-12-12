@@ -31,6 +31,7 @@ test("unknown auth paths cannot create a new rate-limit bucket", async () => {
   for (const path of [
     "/oauth2/unknown-1",
     "/oauth2/unknown-2",
+    "/oauth2/token/unknown",
     "/.well-known/unknown",
     "/callback/unknown"
   ]) {
@@ -45,14 +46,16 @@ test("unknown auth paths cannot create a new rate-limit bucket", async () => {
 });
 
 test("supported auth paths still reach Better Auth", async () => {
-  for (const path of [
+  const paths = [
     "/sign-in/social",
     "/callback/github",
     "/oauth2/authorize",
-    "/oauth2/token",
+    "/oauth2/consent", // GET falls through to Better Auth.
+    "/oauth2/token/",
     "/.well-known/openid-configuration",
     "/.well-known/jwks.json"
-  ]) {
+  ];
+  for (const path of paths) {
     const response = await app.fetch(
       new Request(`https://auth.example.test${path}`),
       env,
@@ -60,7 +63,7 @@ test("supported auth paths still reach Better Auth", async () => {
     );
     assert.equal(response.status, 200, path);
   }
-  assert.equal(handled, 6);
+  assert.equal(handled, paths.length);
 });
 
 test("scheduled retention deletes only expired limiter rows", async () => {

@@ -24,38 +24,6 @@ type HonoEnv = {
 
 const app = new Hono<HonoEnv>({ strict: false });
 
-// The database limiter keys by path. Reject unknown wildcard suffixes before
-// they can create a fresh limiter row for every attacker-chosen URL.
-const oauthPaths = new Set([
-  "/oauth2/authorize",
-  "/oauth2/client/rotate-secret",
-  "/oauth2/consent",
-  "/oauth2/continue",
-  "/oauth2/create-client",
-  "/oauth2/delete-client",
-  "/oauth2/delete-consent",
-  "/oauth2/end-session",
-  "/oauth2/end-session/confirm",
-  "/oauth2/get-client",
-  "/oauth2/get-clients",
-  "/oauth2/get-consent",
-  "/oauth2/get-consents",
-  "/oauth2/introspect",
-  "/oauth2/public-client",
-  "/oauth2/public-client-prelogin",
-  "/oauth2/register",
-  "/oauth2/revoke",
-  "/oauth2/token",
-  "/oauth2/update-client",
-  "/oauth2/update-consent",
-  "/oauth2/userinfo"
-]);
-const wellKnownPaths = new Set([
-  "/.well-known/jwks.json",
-  "/.well-known/oauth-authorization-server",
-  "/.well-known/openid-configuration"
-]);
-
 // CSP nonces must be unique per response.
 function newNonce(): string {
   return btoa(
@@ -394,10 +362,6 @@ app.get("/account", async (c) => {
   );
 });
 
-// better-auth owns method validation (405 JSON); match all methods here so
-// e.g. PATCH/DELETE on /oauth2/* reach it instead of Hono's 404 text.
-// Unknown wildcard suffixes are still rejected below before they can mint
-// database limiter rows for attacker-chosen URLs.
 app.all("/sign-in/social", handleAuth);
 app.all("/link-social", handleAuth);
 app.all("/callback/github", handleAuth);
@@ -415,11 +379,37 @@ app.all("/list-sessions", handleAuth);
 app.all("/oauth2/authorize", handleOAuthAuthorize);
 app.post("/oauth2/consent", handleOAuthConsent);
 app.all("/oauth2/userinfo", handleOAuthUserInfo);
-app.all("/oauth2/*", (c) =>
-  oauthPaths.has(c.req.path) ? handleAuth(c) : c.notFound()
-);
-app.all("/.well-known/*", (c) =>
-  wellKnownPaths.has(c.req.path) ? handleAuth(c) : c.notFound()
+
+// Register exact paths so unknown URLs cannot create per-path limiter rows.
+// Forward all methods on known paths for Better Auth's JSON method errors.
+app.on(
+  "ALL",
+  [
+    "/oauth2/client/rotate-secret",
+    "/oauth2/consent", // Fallback for methods other than POST.
+    "/oauth2/continue",
+    "/oauth2/create-client",
+    "/oauth2/delete-client",
+    "/oauth2/delete-consent",
+    "/oauth2/end-session",
+    "/oauth2/end-session/confirm",
+    "/oauth2/get-client",
+    "/oauth2/get-clients",
+    "/oauth2/get-consent",
+    "/oauth2/get-consents",
+    "/oauth2/introspect",
+    "/oauth2/public-client",
+    "/oauth2/public-client-prelogin",
+    "/oauth2/register",
+    "/oauth2/revoke",
+    "/oauth2/token",
+    "/oauth2/update-client",
+    "/oauth2/update-consent",
+    "/.well-known/jwks.json",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/openid-configuration"
+  ],
+  handleAuth
 );
 
 app.put("/integrations/extensions-preview-callbacks", syncPreviewCallbacks);
